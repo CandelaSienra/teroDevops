@@ -1,0 +1,7 @@
+# Secretos locales
+.env
+
+# Terraform: providers descargados y libretas locales
+.terraform/
+*.tfstate
+*.tfstate.*
