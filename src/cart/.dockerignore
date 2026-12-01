@@ -1,0 +1,9 @@
+Dockerfile
+.dockerignore
+.env
+*.md
+.git
+__pycache__/
+*.pyc
+project.json
+
