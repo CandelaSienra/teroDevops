@@ -22,3 +22,33 @@ variable "cluster_name" {
   description = "El nombre del cluster EKS"
   type        = string
 }
+
+variable "kubernetes_version" {
+  description = "Versión de Kubernetes del cluster"
+  type        = string
+}
+
+variable "node_group_name" {
+  description = "El nombre del managed node group"
+  type        = string
+}
+
+variable "node_instance_types" {
+  description = "Tipos de instancia de los nodos"
+  type        = list(string)
+}
+
+variable "node_desired_size" {
+  description = "Cantidad deseada de nodos"
+  type        = number
+}
+
+variable "node_min_size" {
+  description = "Cantidad mínima de nodos"
+  type        = number
+}
+
+variable "node_max_size" {
+  description = "Cantidad máxima de nodos"
+  type        = number
+}
