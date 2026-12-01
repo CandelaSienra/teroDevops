@@ -52,3 +52,9 @@ variable "node_max_size" {
   description = "Cantidad máxima de nodos"
   type        = number
 }
+
+variable "aws_region" {
+  description = "Región de AWS donde se despliega la infraestructura"
+  type        = string
+  default     = "us-east-1"
+}

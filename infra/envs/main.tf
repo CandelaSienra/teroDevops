@@ -26,3 +26,12 @@ module "eks" {
 
   depends_on = [module.networking]
 }
+
+module "alb_controller" {
+  source       = "../modules/alb_controller"
+  cluster_name = module.eks.cluster_name
+  aws_region   = var.aws_region
+  vpc_id       = module.networking.vpc_id
+
+  depends_on = [module.eks]
+}
