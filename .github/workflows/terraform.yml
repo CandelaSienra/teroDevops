@@ -1,0 +1,201 @@
+name: Terraform
+
+on:
+  # En cada PR que toque la infraestructura: validar y mostrar el plan
+  pull_request:
+    paths:
+      - "infra/**"
+      - ".github/workflows/terraform.yml"
+  # Al mergear a main: aplicar shared (ECR) y dev
+  push:
+    branches: ["main"]
+    paths:
+      - "infra/**"
+      - ".github/workflows/terraform.yml"
+  # A mano desde GitHub: elegir ambiente y acción
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: "Ambiente"
+        type: choice
+        options: [dev, test, prod]
+      action:
+        description: "Acción"
+        type: choice
+        options: [plan, apply, destroy]
+
+permissions:
+  contents: read
+
+# Nunca dos ejecuciones a la vez sobre las libretas
+concurrency:
+  group: terraform
+  cancel-in-progress: false
+
+env:
+  AWS_REGION: us-east-1
+  TF_VERSION: "1.17.2"
+
+jobs:
+  # ──────────────────────────────────────────────
+  # JOB 1: Validar (siempre). No necesita AWS.
+  # ──────────────────────────────────────────────
+  validate:
+    name: Validar
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Setup Terraform
+        uses: hashicorp/setup-terraform@v4
+        with:
+          terraform_version: ${{ env.TF_VERSION }}
+
+      - name: Formato
+        run: terraform fmt -check -recursive infra
+
+      - name: Validar shared
+        working-directory: infra/shared
+        run: |
+          terraform init -backend=false -input=false
+          terraform validate
+
+      - name: Validar envs
+        working-directory: infra/envs
+        run: |
+          terraform init -backend=false -input=false
+          terraform validate
+
+  # ──────────────────────────────────────────────
+  # JOB 2: Plan (solo en PRs), para que el revisor vea los cambios
+  # ──────────────────────────────────────────────
+  plan:
+    name: Plan
+    if: github.event_name == 'pull_request'
+    needs: validate
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v6
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-session-token: ${{ secrets.AWS_SESSION_TOKEN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Setup Terraform
+        uses: hashicorp/setup-terraform@v4
+        with:
+          terraform_version: ${{ env.TF_VERSION }}
+          terraform_wrapper: false
+
+      - name: Plan shared
+        working-directory: infra/shared
+        run: |
+          terraform init -input=false -backend-config="key=tero/shared/terraform.tfstate"
+          terraform plan -input=false
+
+      - name: Plan dev
+        working-directory: infra/envs
+        run: |
+          terraform init -input=false -backend-config="key=tero/dev/terraform.tfstate"
+          terraform plan -input=false -var-file=dev.tfvars
+
+  # ──────────────────────────────────────────────
+  # JOB 3: Apply (al mergear a main): shared y dev
+  # ──────────────────────────────────────────────
+  apply:
+    name: Apply
+    if: github.event_name == 'push'
+    needs: validate
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v6
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-session-token: ${{ secrets.AWS_SESSION_TOKEN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Setup Terraform
+        uses: hashicorp/setup-terraform@v4
+        with:
+          terraform_version: ${{ env.TF_VERSION }}
+          terraform_wrapper: false
+
+      - name: Apply shared
+        working-directory: infra/shared
+        run: |
+          terraform init -input=false -backend-config="key=tero/shared/terraform.tfstate"
+          terraform apply -input=false -auto-approve
+
+      - name: Apply dev
+        working-directory: infra/envs
+        run: |
+          terraform init -input=false -backend-config="key=tero/dev/terraform.tfstate"
+          terraform apply -input=false -auto-approve -var-file=dev.tfvars
+
+  # ──────────────────────────────────────────────
+  # JOB 4: Manual: plan, apply o destroy de un ambiente
+  # ──────────────────────────────────────────────
+  manual:
+    name: Manual
+    if: github.event_name == 'workflow_dispatch'
+    needs: validate
+    runs-on: ubuntu-latest
+    environment: ${{ inputs.environment }}
+    defaults:
+      run:
+        working-directory: infra/envs
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v6
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-session-token: ${{ secrets.AWS_SESSION_TOKEN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Setup Terraform
+        uses: hashicorp/setup-terraform@v4
+        with:
+          terraform_version: ${{ env.TF_VERSION }}
+          terraform_wrapper: false
+
+      - name: Init
+        run: terraform init -input=false -backend-config="key=tero/${{ inputs.environment }}/terraform.tfstate"
+
+      - name: Plan
+        if: inputs.action == 'plan'
+        run: terraform plan -input=false -var-file=${{ inputs.environment }}.tfvars
+
+      - name: Apply
+        if: inputs.action == 'apply'
+        run: terraform apply -input=false -auto-approve -var-file=${{ inputs.environment }}.tfvars
+
+      # El ALB lo crea el controller, no Terraform: se borra el Ingress
+      # antes del destroy para que no quede huérfano y trabe la VPC.
+      - name: Borrar Ingress antes de destruir
+        if: inputs.action == 'destroy'
+        run: |
+          CLUSTER=$(terraform output -raw cluster_name 2>/dev/null || true)
+          if [ -n "$CLUSTER" ]; then
+            aws eks update-kubeconfig --region "$AWS_REGION" --name "$CLUSTER"
+            kubectl delete ingress --all --all-namespaces --ignore-not-found
+            sleep 60
+          fi
+
+      - name: Destroy
+        if: inputs.action == 'destroy'
+        run: terraform destroy -input=false -auto-approve -var-file=${{ inputs.environment }}.tfvars
