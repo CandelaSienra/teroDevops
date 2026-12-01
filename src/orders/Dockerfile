@@ -1,7 +1,13 @@
-FROM golang:1.24
+FROM golang:1.24 AS builder
 WORKDIR /app
-COPY . .
+COPY go.mod go.sum ./
 RUN go mod download
-RUN go build -o orders .
+COPY . .
+RUN CGO_ENABLED=0 go build -o orders .
+
+FROM alpine:3.22
+WORKDIR /app
+COPY --from=builder /app/orders .
+USER nobody
 EXPOSE 8080
-CMD ["./orders"]
+ENTRYPOINT ["./orders"]
