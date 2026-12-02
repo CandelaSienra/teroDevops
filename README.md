@@ -77,6 +77,8 @@ Para otro ambiente, se cambian `dev` por `test` o `prod`. Antes de destruir un a
 ## Inicio rápido
 
 ```bash
+cp .env.example .env
+# Completar los valores de .env (ver los comentarios del archivo)
 docker compose up --build
 ```
 
@@ -85,7 +87,7 @@ docker compose up --build
 | Tienda   | http://localhost:8080 |
 | Admin    | http://localhost:8081 |
 
-Credenciales del admin por defecto: `admin` / `admin`
+Usuario del admin: `admin`. Contraseña: la definida en `ADMIN_PASSWORD` del archivo `.env`.
 
 ## Comandos útiles
 
@@ -202,7 +204,7 @@ docker compose logs -f <servicio>
 |----------------------------------------|-----------------------|------------------|
 | `RETAIL_CATALOG_PERSISTENCE_PROVIDER`  | Tipo de persistencia  | `postgres`       |
 | `RETAIL_CATALOG_PERSISTENCE_ENDPOINT`  | Host:Puerto de la DB  | `db:5432`        |
-| `DB_PASSWORD`                          | Contraseña PostgreSQL | `retailpassword` |
+| `DB_PASSWORD`                          | Contraseña PostgreSQL |   obligatoria (en `.env`) |
 
 ### Checkout
 | Variable                                   | Descripción              | Default               |
@@ -215,8 +217,8 @@ docker compose logs -f <servicio>
 | Variable            | Descripción                | Default                   |
 |---------------------|----------------------------|---------------------------|
 | `ADMIN_USERNAME`    | Usuario administrador      | `admin`                   |
-| `ADMIN_PASSWORD`    | Contraseña administrador   | `admin`                   |
-| `ADMIN_JWT_SECRET`  | Secreto para tokens JWT    | `change-me-in-production` |
+| `ADMIN_PASSWORD`    | Contraseña administrador   | obligatoria (en `.env`)            |
+| `ADMIN_JWT_SECRET`  | Secreto para tokens JWT    | obligatoria (en `.env`) |
 
 ---
 
