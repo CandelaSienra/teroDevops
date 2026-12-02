@@ -1,0 +1,53 @@
+name: CI
+
+on:
+  # En cada PR que toque el código: construir las imágenes
+  pull_request:
+    paths:
+      - "src/**"
+      - ".github/workflows/ci.yml"
+  # Al mergear a main: construir lo integrado
+  push:
+    branches: ["main"]
+    paths:
+      - "src/**"
+      - ".github/workflows/ci.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  # ──────────────────────────────────────────────
+  # JOB 1: Build de las imágenes (una por servicio)
+  # ──────────────────────────────────────────────
+  build:
+    name: Build ${{ matrix.servicio }}
+    runs-on: ubuntu-latest
+
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - servicio: catalog
+            carpeta: catalog
+          - servicio: carts
+            carpeta: cart
+          - servicio: orders
+            carpeta: orders
+          - servicio: checkout
+            carpeta: checkout
+          - servicio: ui
+            carpeta: ui
+          - servicio: admin
+            carpeta: admin
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+
+      - name: Build de la imagen
+        run: |
+          docker build \
+            --label "git.sha=${{ github.sha }}" \
+            -t "tero/${{ matrix.servicio }}:${{ github.sha }}" \
+            ./src/${{ matrix.carpeta }}
