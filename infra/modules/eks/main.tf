@@ -1,3 +1,5 @@
+# Excepción justificada (Semgrep): el API de EKS queda público porque el pipeline despliega desde runners de GitHub Actions, que están en internet. El acceso exige credenciales IAM válidas.
+# nosemgrep: terraform.lang.security.eks-public-endpoint-enabled.eks-public-endpoint-enabled
 resource "aws_eks_cluster" "this" {
   name     = var.cluster_name
   role_arn = var.cluster_role_arn
