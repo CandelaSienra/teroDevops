@@ -3,6 +3,8 @@ resource "aws_eks_cluster" "this" {
   role_arn = var.cluster_role_arn
   version  = var.kubernetes_version
 
+  enabled_cluster_log_types = ["api", "audit"]
+
   vpc_config {
     subnet_ids = var.subnet_ids
   }
