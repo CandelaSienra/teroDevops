@@ -103,3 +103,24 @@ jobs:
           docker run --rm -v /var/run/docker.sock:/var/run/docker.sock -v "$PWD":/src  aquasec/trivy:latest image \
             --severity HIGH,CRITICAL --ignorefile /src/.trivyignore --exit-code 1 \
             "tero/${{ matrix.servicio }}:${{ github.sha }}"
+
+      # Solo al mergear a main: publicar la imagen en ECR
+      - name: Credenciales de AWS
+        if: github.event_name == 'push'
+        uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e # v6
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-session-token: ${{ secrets.AWS_SESSION_TOKEN }}
+          aws-region: us-east-1
+
+      - name: Publicar la imagen en ECR
+        if: github.event_name == 'push'
+        env:
+          SERVICIO: ${{ matrix.servicio }}
+          SHA: ${{ github.sha }}
+        run: |
+          REGISTRY="$(aws sts get-caller-identity --query Account --output text).dkr.ecr.us-east-1.amazonaws.com"
+          aws ecr get-login-password --region us-east-1 | docker login --username AWS --password-stdin "$REGISTRY"
+          docker tag "tero/${SERVICIO}:${SHA}" "${REGISTRY}/tero/${SERVICIO}:${SHA}"
+          docker push "${REGISTRY}/tero/${SERVICIO}:${SHA}"
