@@ -6,6 +6,7 @@ COPY . .
 RUN CGO_ENABLED=0 go build -o catalog .
 
 FROM alpine:3.22
+RUN apk upgrade --no-cache
 WORKDIR /app
 COPY --from=builder /app/catalog .
 USER nobody
