@@ -152,6 +152,8 @@ jobs:
     needs: validate
     runs-on: ubuntu-latest
     environment: ${{ inputs.environment }}
+    env:
+      ENVIRONMENT: ${{ inputs.environment }}
     defaults:
       run:
         working-directory: infra/envs
@@ -174,15 +176,15 @@ jobs:
           terraform_wrapper: false
 
       - name: Init
-        run: terraform init -input=false -backend-config="key=tero/${{ inputs.environment }}/terraform.tfstate"
+        run: terraform init -input=false -backend-config="key=tero/${ENVIRONMENT}/terraform.tfstate"
 
       - name: Plan
         if: inputs.action == 'plan'
-        run: terraform plan -input=false -var-file=${{ inputs.environment }}.tfvars
+        run: terraform plan -input=false -var-file="${ENVIRONMENT}.tfvars"
 
       - name: Apply
         if: inputs.action == 'apply'
-        run: terraform apply -input=false -auto-approve -var-file=${{ inputs.environment }}.tfvars
+        run: terraform apply -input=false -auto-approve -var-file="${ENVIRONMENT}.tfvars"
 
       # El ALB lo crea el controller, no Terraform: se borra el Ingress
       # antes del destroy para que no quede huérfano y trabe la VPC.
@@ -198,4 +200,4 @@ jobs:
 
       - name: Destroy
         if: inputs.action == 'destroy'
-        run: terraform destroy -input=false -auto-approve -var-file=${{ inputs.environment }}.tfvars
+        run: terraform destroy -input=false -auto-approve -var-file="${ENVIRONMENT}.tfvars"
