@@ -45,7 +45,7 @@ jobs:
       - name: Semgrep
         run: |
           docker run --rm -v "$PWD":/src -w /src semgrep/semgrep \
-            semgrep scan --config p/default --metrics=off
+            semgrep scan --config p/default --metrics=off --error
 
   # ──────────────────────────────────────────────
   # JOB 3: SCA de las librerías (Trivy fs)
@@ -60,7 +60,7 @@ jobs:
       - name: Trivy fs
         run: |
           docker run --rm -v "$PWD":/src aquasec/trivy:latest fs \
-            --scanners vuln --severity HIGH,CRITICAL --ignorefile /src/.trivyignore  --exit-code 0 /src
+            --scanners vuln --severity HIGH,CRITICAL --ignorefile /src/.trivyignore  --exit-code 1 /src
 
   # ──────────────────────────────────────────────
   # JOB 4: Build y escaneo de las imágenes (una por servicio)
@@ -101,5 +101,5 @@ jobs:
       - name: Escaneo de la imagen (Trivy)
         run: |
           docker run --rm -v /var/run/docker.sock:/var/run/docker.sock -v "$PWD":/src  aquasec/trivy:latest image \
-            --severity HIGH,CRITICAL --ignorefile /src/.trivyignore --exit-code 0 \
+            --severity HIGH,CRITICAL --ignorefile /src/.trivyignore --exit-code 1 \
             "tero/${{ matrix.servicio }}:${{ github.sha }}"
