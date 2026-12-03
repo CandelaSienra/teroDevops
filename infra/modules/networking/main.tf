@@ -16,6 +16,8 @@ resource "aws_internet_gateway" "igw" {
   }
 }
 
+# Excepción justificada (Semgrep): no hay NAT Gateway (costo en AWS Academy), así que los nodos necesitan IP pública para salir a internet (ECR y API de EKS). El tráfico entrante lo filtran los security groups.
+# nosemgrep: terraform.aws.security.aws-subnet-has-public-ip-address.aws-subnet-has-public-ip-address
 resource "aws_subnet" "public" {
   count                   = length(var.public_subnets)
   vpc_id                  = aws_vpc.main.id

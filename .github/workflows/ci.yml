@@ -1,12 +1,12 @@
 name: CI
 
 on:
-  # En cada PR que toque el código: construir las imágenes
+  # En cada PR que toque el código: controles y build
   pull_request:
     paths:
       - "src/**"
       - ".github/workflows/ci.yml"
-  # Al mergear a main: construir lo integrado
+  # Al mergear a main: controles y build de lo integrado
   push:
     branches: ["main"]
     paths:
@@ -18,11 +18,57 @@ permissions:
 
 jobs:
   # ──────────────────────────────────────────────
-  # JOB 1: Build de las imágenes (una por servicio)
+  # JOB 1: Detección de secretos (Gitleaks)
+  # ──────────────────────────────────────────────
+  secretos:
+    name: Secretos (Gitleaks)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
+
+      - name: Gitleaks
+        run: docker run --rm -v "$PWD":/repo zricethezav/gitleaks:latest git /repo -v
+
+  # ──────────────────────────────────────────────
+  # JOB 2: SAST (Semgrep)
+  # ──────────────────────────────────────────────
+  sast:
+    name: SAST (Semgrep)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: Semgrep
+        run: |
+          docker run --rm -v "$PWD":/src -w /src semgrep/semgrep \
+            semgrep scan --config p/default --metrics=off --error
+
+  # ──────────────────────────────────────────────
+  # JOB 3: SCA de las librerías (Trivy fs)
+  # ──────────────────────────────────────────────
+  sca:
+    name: SCA (Trivy)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: Trivy fs
+        run: |
+          docker run --rm -v "$PWD":/src aquasec/trivy:latest fs \
+            --scanners vuln --severity HIGH,CRITICAL --ignorefile /src/.trivyignore  --exit-code 1 /src
+
+  # ──────────────────────────────────────────────
+  # JOB 4: Build y escaneo de las imágenes (una por servicio)
   # ──────────────────────────────────────────────
   build:
     name: Build ${{ matrix.servicio }}
     runs-on: ubuntu-latest
+    needs: [secretos, sast, sca]
 
     strategy:
       fail-fast: false
@@ -43,7 +89,7 @@ jobs:
 
     steps:
       - name: Checkout code
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
       - name: Build de la imagen
         run: |
@@ -51,3 +97,9 @@ jobs:
             --label "git.sha=${{ github.sha }}" \
             -t "tero/${{ matrix.servicio }}:${{ github.sha }}" \
             ./src/${{ matrix.carpeta }}
+
+      - name: Escaneo de la imagen (Trivy)
+        run: |
+          docker run --rm -v /var/run/docker.sock:/var/run/docker.sock -v "$PWD":/src  aquasec/trivy:latest image \
+            --severity HIGH,CRITICAL --ignorefile /src/.trivyignore --exit-code 1 \
+            "tero/${{ matrix.servicio }}:${{ github.sha }}"
