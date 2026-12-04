@@ -1,0 +1,85 @@
+{
+  "info": {
+    "name": "Tero - compra completa",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:8080" },
+    { "key": "cliente", "value": "newman" }
+  ],
+  "item": [
+    {
+      "name": "1. Listar productos (catalog)",
+      "request": { "method": "GET", "url": "{{baseUrl}}/api/catalog/products" },
+      "event": [{ "listen": "test", "script": { "exec": [
+        "pm.test('Responde 200', () => pm.response.to.have.status(200));",
+        "pm.test('Hay productos', () => pm.expect(pm.response.json().length).to.be.above(0));",
+        "pm.collectionVariables.set('productoId', pm.response.json()[0].id);",
+        "pm.collectionVariables.set('precio', pm.response.json()[0].price);"
+      ] } }]
+    },
+    {
+      "name": "2. Agregar al carrito (carts)",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/api/carts/{{cliente}}/items",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": { "mode": "raw", "raw": "{ \"itemId\": \"{{productoId}}\", \"quantity\": 1, \"unitPrice\": {{precio}} }" }
+      },
+      "event": [{ "listen": "test", "script": { "exec": [
+        "pm.test('Responde 201', () => pm.response.to.have.status(201));"
+      ] } }]
+    },
+    {
+      "name": "3. Ver el carrito (carts)",
+      "request": { "method": "GET", "url": "{{baseUrl}}/api/carts/{{cliente}}" },
+      "event": [{ "listen": "test", "script": { "exec": [
+        "pm.test('Responde 200', () => pm.response.to.have.status(200));",
+        "pm.test('El producto quedó en el carrito', () => {",
+        "  const ids = pm.response.json().items.map(i => i.itemId);",
+        "  pm.expect(ids).to.include(pm.collectionVariables.get('productoId'));",
+        "});"
+      ] } }]
+    },
+    {
+      "name": "4. Preparar el checkout (checkout + Redis)",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/api/checkout/{{cliente}}/update",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": { "mode": "raw", "raw": "{ \"items\": [ { \"id\": \"{{productoId}}\", \"name\": \"Producto\", \"quantity\": 1, \"price\": {{precio}} } ], \"shippingAddress\": { \"firstName\": \"Prueba\", \"lastName\": \"Newman\", \"address1\": \"Cuareim 1451\", \"city\": \"Montevideo\", \"state\": \"Montevideo\", \"zip\": \"11100\", \"email\": \"newman@tero.uy\" } }" }
+      },
+      "event": [{ "listen": "test", "script": { "exec": [
+        "pm.test('Responde 201', () => pm.response.to.have.status(201));",
+        "pm.test('Calcula el total', () => pm.expect(pm.response.json().total).to.be.above(0));"
+      ] } }]
+    },
+    {
+      "name": "5. Confirmar la compra (checkout -> orders)",
+      "request": { "method": "POST", "url": "{{baseUrl}}/api/checkout/{{cliente}}/submit" },
+      "event": [{ "listen": "test", "script": { "exec": [
+        "pm.test('Responde 201', () => pm.response.to.have.status(201));",
+        "pm.test('Devuelve el número de orden', () => pm.expect(pm.response.json().orderId).to.be.a('string'));",
+        "pm.collectionVariables.set('ordenId', pm.response.json().orderId);"
+      ] } }]
+    },
+    {
+      "name": "6. Ver la orden creada (orders)",
+      "request": { "method": "GET", "url": "{{baseUrl}}/api/orders" },
+      "event": [{ "listen": "test", "script": { "exec": [
+        "pm.test('Responde 200', () => pm.response.to.have.status(200));",
+        "pm.test('La orden está en la lista', () => {",
+        "  const ids = pm.response.json().map(o => o.id);",
+        "  pm.expect(ids).to.include(pm.collectionVariables.get('ordenId'));",
+        "});"
+      ] } }]
+    },
+    {
+      "name": "7. Vaciar el carrito (limpieza)",
+      "request": { "method": "DELETE", "url": "{{baseUrl}}/api/carts/{{cliente}}" },
+      "event": [{ "listen": "test", "script": { "exec": [
+        "pm.test('Responde 202', () => pm.response.to.have.status(202));"
+      ] } }]
+    }
+  ]
+}
