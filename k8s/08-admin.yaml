@@ -1,0 +1,100 @@
+# admin: panel de administración; lee las bases catalogdb y orders
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  namespace: tero
+  name: admin
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: admin
+  template:
+    metadata:
+      labels:
+        app: admin
+    spec:
+      containers:
+        - name: admin
+          image: ${REGISTRY}/tero/admin:${GIT_SHA}
+          ports:
+            - containerPort: 8080
+          env:
+            - name: DB_HOST
+              value: db
+            - name: DB_PORT
+              value: "5432"
+            - name: DB_USER
+              value: retail_user
+            - name: DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: tero-secrets
+                  key: DB_PASSWORD
+            - name: ADMIN_USERNAME
+              value: admin
+            - name: ADMIN_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: tero-secrets
+                  key: ADMIN_PASSWORD
+            - name: ADMIN_JWT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: tero-secrets
+                  key: ADMIN_JWT_SECRET
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 8080
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 8080
+            initialDelaySeconds: 15
+            periodSeconds: 20
+          resources:
+            requests:
+              cpu: "50m"
+              memory: "96Mi"
+            limits:
+              memory: "256Mi"
+---
+apiVersion: v1
+kind: Service
+metadata:
+  namespace: tero
+  name: admin
+spec:
+  selector:
+    app: admin
+  ports:
+    - port: 8080
+      targetPort: 8080
+---
+# Comparte el ALB con la tienda (mismo group.name), pero escucha en el puerto 8081
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  namespace: tero
+  name: admin
+  annotations:
+    alb.ingress.kubernetes.io/group.name: tero
+    alb.ingress.kubernetes.io/scheme: internet-facing
+    alb.ingress.kubernetes.io/target-type: ip
+    alb.ingress.kubernetes.io/listen-ports: '[{"HTTP": 8081}]'
+    alb.ingress.kubernetes.io/healthcheck-path: /health
+spec:
+  ingressClassName: alb
+  rules:
+    - http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: admin
+                port:
+                  number: 8080
