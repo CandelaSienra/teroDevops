@@ -167,10 +167,11 @@ jobs:
     with:
       environment: dev
       cluster_name: tero-dev-eks
-    secrets:
-      AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
-      AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
-      AWS_SESSION_TOKEN: ${{ secrets.AWS_SESSION_TOKEN }}
+    # Excepción justificada (Semgrep): deploy.yml es un workflow del mismo repositorio, revisado en cada PR
+    # y con las acciones fijadas por SHA. inherit es necesario para que el job de deploy lea los secrets
+    # de su GitHub Environment (las contraseñas de la app de cada ambiente).
+    # nosemgrep: yaml.github-actions.security.secrets-inherit.secrets-inherit
+    secrets: inherit
 
   test:
     name: test
@@ -179,10 +180,11 @@ jobs:
     with:
       environment: test
       cluster_name: tero-test-eks
-    secrets:
-      AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
-      AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
-      AWS_SESSION_TOKEN: ${{ secrets.AWS_SESSION_TOKEN }}
+    # Excepción justificada (Semgrep): deploy.yml es un workflow del mismo repositorio, revisado en cada PR
+    # y con las acciones fijadas por SHA. inherit es necesario para que el job de deploy lea los secrets
+    # de su GitHub Environment (las contraseñas de la app de cada ambiente).
+    # nosemgrep: yaml.github-actions.security.secrets-inherit.secrets-inherit
+    secrets: inherit
 
   prod:
     name: prod
@@ -193,7 +195,8 @@ jobs:
       cluster_name: tero-prod-eks
       # En prod solo se valida que responda; los tests crean datos
       run_tests: false
-    secrets:
-      AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
-      AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
-      AWS_SESSION_TOKEN: ${{ secrets.AWS_SESSION_TOKEN }}
+    # Excepción justificada (Semgrep): deploy.yml es un workflow del mismo repositorio, revisado en cada PR
+    # y con las acciones fijadas por SHA. inherit es necesario para que el job de deploy lea los secrets
+    # de su GitHub Environment (las contraseñas de la app de cada ambiente).
+    # nosemgrep: yaml.github-actions.security.secrets-inherit.secrets-inherit
+    secrets: inherit
