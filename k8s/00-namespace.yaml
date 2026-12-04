@@ -1,0 +1,5 @@
+# Namespace de Tero: agrupa todos los recursos de la app en el cluster
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: tero

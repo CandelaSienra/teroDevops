@@ -5,12 +5,16 @@ on:
   pull_request:
     paths:
       - "src/**"
+      - "k8s/**"
+      - "init-db.sql"
       - ".github/workflows/ci.yml"
   # Al mergear a main: controles y build de lo integrado
   push:
     branches: ["main"]
     paths:
       - "src/**"
+      - "k8s/**"
+      - "init-db.sql"
       - ".github/workflows/ci.yml"
 
 permissions:
@@ -124,3 +128,145 @@ jobs:
           aws ecr get-login-password --region us-east-1 | docker login --username AWS --password-stdin "$REGISTRY"
           docker tag "tero/${SERVICIO}:${SHA}" "${REGISTRY}/tero/${SERVICIO}:${SHA}"
           docker push "${REGISTRY}/tero/${SERVICIO}:${SHA}"
+
+  # ──────────────────────────────────────────────
+  # JOB 5: Deploy en EKS (dev)
+  # Solo al mergear a main, y si los 6 servicios pasaron los controles y se publicaron en ECR
+  # ──────────────────────────────────────────────
+  deploy-dev:
+    name: Deploy to EKS (dev)
+    runs-on: ubuntu-latest
+    needs: [build]
+    if: github.event_name == 'push'
+    # Las contraseñas de la app salen del environment dev (ADR 0004)
+    environment: dev
+    # Nunca dos despliegues en paralelo sobre el mismo ambiente
+    concurrency:
+      group: deploy-dev
+      cancel-in-progress: false
+    env:
+      AWS_REGION: us-east-1
+      CLUSTER_NAME: tero-dev-eks
+      K8S_NAMESPACE: tero
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e # v6
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-session-token: ${{ secrets.AWS_SESSION_TOKEN }}
+          aws-region: us-east-1
+
+      - name: Configurar kubeconfig
+        run: aws eks update-kubeconfig --region "$AWS_REGION" --name "$CLUSTER_NAME"
+
+      # create + dry-run + apply: funciona la primera vez y también si ya existen
+      - name: Crear el Secret y el script de la base
+        env:
+          DB_PASSWORD: ${{ secrets.DB_PASSWORD }}
+          ADMIN_PASSWORD: ${{ secrets.ADMIN_PASSWORD }}
+          ADMIN_JWT_SECRET: ${{ secrets.ADMIN_JWT_SECRET }}
+        run: |
+          kubectl apply -f k8s/00-namespace.yaml
+          kubectl create secret generic tero-secrets -n "$K8S_NAMESPACE" \
+            --from-literal=DB_PASSWORD="$DB_PASSWORD" \
+            --from-literal=ADMIN_PASSWORD="$ADMIN_PASSWORD" \
+            --from-literal=ADMIN_JWT_SECRET="$ADMIN_JWT_SECRET" \
+            --dry-run=client -o yaml | kubectl apply -f -
+          kubectl create configmap init-db -n "$K8S_NAMESPACE" --from-file=init-db.sql \
+            --dry-run=client -o yaml | kubectl apply -f -
+
+      - name: Aplicar manifiestos con la nueva imagen
+        env:
+          GIT_SHA: ${{ github.sha }}
+        run: |
+          REGISTRY="$(aws sts get-caller-identity --query Account --output text).dkr.ecr.${AWS_REGION}.amazonaws.com"
+          export REGISTRY GIT_SHA
+          # Solo se sustituyen estas variables; el resto del YAML queda intacto
+          for f in k8s/*.yaml; do
+            envsubst '${REGISTRY} ${GIT_SHA}' < "$f"
+            echo "---"
+          done | kubectl apply -f -
+
+      - name: Esperar el rollout
+        run: |
+          for d in $(kubectl get deployments -n "$K8S_NAMESPACE" -o name); do
+            kubectl rollout status "$d" -n "$K8S_NAMESPACE" --timeout=300s
+          done
+
+      - name: Mostrar estado
+        if: always()
+        run: |
+          kubectl get deploy,rs,pods,svc,endpoints,ingress -n "$K8S_NAMESPACE" -o wide
+          kubectl get events -n "$K8S_NAMESPACE" --sort-by=.lastTimestamp | tail -n 30
+
+  # ──────────────────────────────────────────────
+  # JOB 6: Validar la app a través del ALB (dev)
+  # ──────────────────────────────────────────────
+  validate-dev:
+    name: Validate (dev)
+    runs-on: ubuntu-latest
+    needs: [deploy-dev]
+    env:
+      AWS_REGION: us-east-1
+      CLUSTER_NAME: tero-dev-eks
+      K8S_NAMESPACE: tero
+      K8S_INGRESS: tero
+
+    outputs:
+      alb_url: ${{ steps.alb.outputs.url }}
+
+    steps:
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e # v6
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-session-token: ${{ secrets.AWS_SESSION_TOKEN }}
+          aws-region: us-east-1
+
+      - name: Configurar kubeconfig
+        run: aws eks update-kubeconfig --region "$AWS_REGION" --name "$CLUSTER_NAME"
+
+      - name: Obtener la URL del ALB
+        id: alb
+        run: |
+          for i in $(seq 1 30); do
+            HOST=$(kubectl get ingress "$K8S_INGRESS" -n "$K8S_NAMESPACE" \
+              -o jsonpath='{.status.loadBalancer.ingress[0].hostname}' 2>/dev/null || true)
+            [ -n "$HOST" ] && break
+            echo "[$i/30] El Ingress todavía no tiene ALB asignado..."
+            sleep 10
+          done
+          if [ -z "$HOST" ]; then
+            echo "::error::El Ingress no tiene ALB asignado. Revisar los eventos del Ingress."
+            exit 1
+          fi
+          echo "url=http://$HOST" >> "$GITHUB_OUTPUT"
+          echo "Tienda: http://$HOST" >> "$GITHUB_STEP_SUMMARY"
+          echo "Admin: http://$HOST:8081" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Esperar a que el ALB responda /health
+        env:
+          ALB_URL: ${{ steps.alb.outputs.url }}
+        run: |
+          for i in $(seq 1 40); do
+            BODY=$(curl -s -m 5 "$ALB_URL/health" || true)
+            [ "$BODY" = "OK" ] && echo "/health -> OK" && exit 0
+            CODE=$(curl -s -m 5 -o /dev/null -w '%{http_code}' "$ALB_URL/health" || true)
+            echo "[$i/40] /health -> HTTP $CODE"
+            sleep 15
+          done
+          echo "::error::El ALB no responde 'OK' en /health"
+          exit 1
+
+      - name: Diagnostico
+        if: failure()
+        run: |
+          kubectl get deploy,pods,svc,endpoints,ingress -n "$K8S_NAMESPACE" -o wide || true
+          kubectl describe ingress "$K8S_INGRESS" -n "$K8S_NAMESPACE" || true
+          kubectl logs -n kube-system deployment/aws-load-balancer-controller --tail=30 || true

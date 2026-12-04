@@ -1,0 +1,77 @@
+# carts: carrito de compras; usa la base cartdb
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  namespace: tero
+  name: carts
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: carts
+  template:
+    metadata:
+      labels:
+        app: carts
+    spec:
+     # El pod no puede correr como root; 65534 es "nobody" en Alpine (el USER del Dockerfile)
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65534
+        runAsGroup: 65534
+      containers:
+        - name: carts
+          image: ${REGISTRY}/tero/carts:${GIT_SHA}
+           # Ningún proceso del contenedor puede ganar más permisos
+          securityContext:
+            allowPrivilegeEscalation: false
+          ports:
+            - containerPort: 8080
+          env:
+            - name: PORT
+              value: "8080"
+            - name: CART_PERSISTENCE_PROVIDER
+              value: postgres
+            - name: CART_POSTGRES_HOST
+              value: db
+            - name: CART_POSTGRES_PORT
+              value: "5432"
+            - name: CART_POSTGRES_DB
+              value: cartdb
+            - name: CART_POSTGRES_USER
+              value: retail_user
+            - name: CART_POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: tero-secrets
+                  key: DB_PASSWORD
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 8080
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 8080
+            initialDelaySeconds: 15
+            periodSeconds: 20
+          resources:
+            requests:
+              cpu: "50m"
+              memory: "96Mi"
+            limits:
+              memory: "256Mi"
+---
+apiVersion: v1
+kind: Service
+metadata:
+  namespace: tero
+  name: carts
+spec:
+  selector:
+    app: carts
+  ports:
+    - port: 8080
+      targetPort: 8080

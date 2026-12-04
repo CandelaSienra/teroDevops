@@ -1,0 +1,66 @@
+# checkout: proceso de compra; guarda en Redis y crea la orden en orders
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  namespace: tero
+  name: checkout
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: checkout
+  template:
+    metadata:
+      labels:
+        app: checkout
+    spec:
+     # El pod no puede correr como root; 65534 es "nobody" en Alpine (el USER d>
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65534
+        runAsGroup: 65534
+      containers:
+        - name: checkout
+          image: ${REGISTRY}/tero/checkout:${GIT_SHA}
+          # Ningún proceso del contenedor puede ganar más permisos
+          securityContext:
+            allowPrivilegeEscalation: false
+          ports:
+            - containerPort: 8080
+          env:
+            - name: RETAIL_CHECKOUT_PERSISTENCE_PROVIDER
+              value: redis
+            - name: RETAIL_CHECKOUT_PERSISTENCE_REDIS_URL
+              value: redis://redis:6379
+            - name: RETAIL_CHECKOUT_ENDPOINTS_ORDERS
+              value: http://orders:8080
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 8080
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 8080
+            initialDelaySeconds: 20
+            periodSeconds: 20
+          resources:
+            requests:
+              cpu: "50m"
+              memory: "96Mi"
+            limits:
+              memory: "256Mi"
+---
+apiVersion: v1
+kind: Service
+metadata:
+  namespace: tero
+  name: checkout
+spec:
+  selector:
+    app: checkout
+  ports:
+    - port: 8080
+      targetPort: 8080
