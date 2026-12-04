@@ -6,6 +6,7 @@ on:
     paths:
       - "src/**"
       - "k8s/**"
+      - "tests/**"
       - "init-db.sql"
       - ".github/workflows/ci.yml"
   # Al mergear a main: controles y build de lo integrado
@@ -14,6 +15,7 @@ on:
     paths:
       - "src/**"
       - "k8s/**"
+      - "tests/**"
       - "init-db.sql"
       - ".github/workflows/ci.yml"
 
@@ -270,3 +272,25 @@ jobs:
           kubectl get deploy,pods,svc,endpoints,ingress -n "$K8S_NAMESPACE" -o wide || true
           kubectl describe ingress "$K8S_INGRESS" -n "$K8S_NAMESPACE" || true
           kubectl logs -n kube-system deployment/aws-load-balancer-controller --tail=30 || true
+
+  # ──────────────────────────────────────────────
+  # JOB 7: Pruebas funcionales entre microservicios (Newman) contra dev
+  # Si falla una verificación, el pipeline queda en rojo y la versión no se promueve
+  # ──────────────────────────────────────────────
+  tests-dev:
+    name: Tests (dev)
+    runs-on: ubuntu-latest
+    needs: [validate-dev]
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: Pruebas funcionales con Newman
+        env:
+          ALB_URL: ${{ needs.validate-dev.outputs.alb_url }}
+        run: |
+          docker run --rm -v "$PWD/tests":/etc/newman postman/newman:6-alpine \
+            run tero.postman_collection.json \
+            --env-var baseUrl="$ALB_URL"
+          echo "Pruebas funcionales (Newman): todas las verificaciones pasaron" >> "$GITHUB_STEP_SUMMARY"
