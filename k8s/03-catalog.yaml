@@ -1,0 +1,67 @@
+# catalog: productos de la tienda; usa la base catalogdb
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  namespace: tero
+  name: catalog
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: catalog
+  template:
+    metadata:
+      labels:
+        app: catalog
+    spec:
+      containers:
+        - name: catalog
+          image: ${REGISTRY}/tero/catalog:${GIT_SHA}
+          ports:
+            - containerPort: 8080
+          env:
+            - name: GIN_MODE
+              value: release
+            - name: RETAIL_CATALOG_PERSISTENCE_PROVIDER
+              value: postgres
+            - name: RETAIL_CATALOG_PERSISTENCE_ENDPOINT
+              value: db:5432
+            - name: RETAIL_CATALOG_PERSISTENCE_DB_NAME
+              value: catalogdb
+            - name: RETAIL_CATALOG_PERSISTENCE_USER
+              value: retail_user
+            - name: RETAIL_CATALOG_PERSISTENCE_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: tero-secrets
+                  key: DB_PASSWORD
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 8080
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 8080
+            initialDelaySeconds: 15
+            periodSeconds: 20
+          resources:
+            requests:
+              cpu: "50m"
+              memory: "64Mi"
+            limits:
+              memory: "128Mi"
+---
+apiVersion: v1
+kind: Service
+metadata:
+  namespace: tero
+  name: catalog
+spec:
+  selector:
+    app: catalog
+  ports:
+    - port: 8080
+      targetPort: 8080
