@@ -17,6 +17,13 @@ on:
         description: "Correr las pruebas funcionales con Newman (en prod no, porque crean datos)"
         type: boolean
         default: true
+    secrets:
+      AWS_ACCESS_KEY_ID:
+        required: true
+      AWS_SECRET_ACCESS_KEY:
+        required: true
+      AWS_SESSION_TOKEN:
+        required: true
 
 permissions:
   contents: read
