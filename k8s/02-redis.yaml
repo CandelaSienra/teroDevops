@@ -13,9 +13,16 @@ spec:
       labels:
         app: redis
     spec:
+      # Redis corre con su propio usuario (999), nunca como root
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 999
+        runAsGroup: 1000
       containers:
         - name: redis
           image: redis:7-alpine
+          securityContext:
+            allowPrivilegeEscalation: false
           ports:
             - containerPort: 6379
           readinessProbe:

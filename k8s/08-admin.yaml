@@ -14,9 +14,17 @@ spec:
       labels:
         app: admin
     spec:
+     # El pod no puede correr como root; 65534 es "nobody" en Alpine (el USER d>
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65534
+        runAsGroup: 65534
       containers:
         - name: admin
           image: ${REGISTRY}/tero/admin:${GIT_SHA}
+          # Ningún proceso del contenedor puede ganar más permisos
+          securityContext:
+            allowPrivilegeEscalation: false
           ports:
             - containerPort: 8080
           env:

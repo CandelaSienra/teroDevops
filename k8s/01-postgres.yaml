@@ -15,12 +15,23 @@ spec:
       labels:
         app: db
     spec:
+      # Postgres corre con su propio usuario (999), nunca como root
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 999
+        runAsGroup: 999
+        fsGroup: 999
       containers:
         - name: postgres
           image: postgres:16
+          securityContext:
+            allowPrivilegeEscalation: false
           ports:
             - containerPort: 5432
           env:
+            # Subcarpeta del volumen: Postgres la crea y queda como dueño
+            - name: PGDATA
+              value: /var/lib/postgresql/data/pgdata
             - name: POSTGRES_USER
               value: retail_user
             - name: POSTGRES_DB
