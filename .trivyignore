@@ -3,3 +3,7 @@
 # El parche (7.1.0, publicado el 28/11/2026) recién pasa la regla npmMinimalAgeGate de 7 días el 05/12/2026.
 # Acción el 05/12/2026: yarn up -R cross-spawn en src/checkout y borrar esta excepción.
 CVE-2026-137199 exp:2026-12-06
+
+# CVE-2026-137198: inyección de argumentos solo en Windows; los contenedores corren en Linux (Alpine).
+# Se corrige con 7.1.0 junto con la CVE-2026-137199 el 05/12/2026.
+CVE-2026-137198 exp:2026-12-06

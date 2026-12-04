@@ -8,6 +8,7 @@ on:
       - "k8s/**"
       - "tests/**"
       - "init-db.sql"
+      - "sonar-project.properties"
       - ".github/workflows/ci.yml"
   # Al mergear a main: controles y build de lo integrado
   push:
@@ -17,6 +18,7 @@ on:
       - "k8s/**"
       - "tests/**"
       - "init-db.sql"
+      - "sonar-project.properties"
       - ".github/workflows/ci.yml"
 
 permissions:
@@ -69,12 +71,31 @@ jobs:
             --scanners vuln --severity HIGH,CRITICAL --ignorefile /src/.trivyignore  --exit-code 1 /src
 
   # ──────────────────────────────────────────────
+  # JOB 3b: Calidad de código (SonarQube Cloud)
+  # Si el código no pasa el quality gate, el job falla (sonar.qualitygate.wait=true)
+  # ──────────────────────────────────────────────
+  calidad:
+    name: Calidad (SonarQube)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
+
+      - name: SonarQube Cloud
+        uses: SonarSource/sonarqube-scan-action@70bad232163b09d998ea0707ee80c0ec80798c16 # v8.5.1
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+
+
+  # ──────────────────────────────────────────────
   # JOB 4: Build y escaneo de las imágenes (una por servicio)
   # ──────────────────────────────────────────────
   build:
     name: Build ${{ matrix.servicio }}
     runs-on: ubuntu-latest
-    needs: [secretos, sast, sca]
+    needs: [secretos, sast, sca,calidad]
 
     strategy:
       fail-fast: false
