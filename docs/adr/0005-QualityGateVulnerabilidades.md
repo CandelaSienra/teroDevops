@@ -16,3 +16,9 @@ Se decidió que el pipeline se frene ante cualquier vulnerabilidad CRITICAL o HI
 - Ninguna vulnerabilidad grave llega a una imagen sin que alguien lo sepa: o se corrige o queda escrita como excepción con su justificación.
 - Obliga a mantener las dependencias actualizadas, lo que implica probar cada actualización para que no rompa los servicios.
 - Las excepciones del `.trivyignore` hay que revisarlas en la fecha indicada, para quitarlas cuando salga el parche.
+
+## Actualización 05/12/2026: excepción de cross-spawn cerrada
+- **Qué era:** `cross-spawn` 7.0.6 en checkout, con CVE-2026-137199 (CRITICAL) y CVE-2026-137198 (HIGH), ambas con problemas  solo en Windows (los contenedores corren en Linux). El parche (7.1.0) se publicó el 28/11/2026, pero la regla `npmMinimalAgeGate` de Yarn no permite instalar versiones con menos de 7 días hasta el 05/12/2026. Mientras tanto quedó como excepción en `.trivyignore`, con vencimiento el 06/12/2026.
+- **Corrección:** `yarn up -R cross-spawn` en `src/checkout`. La librería llega a través de `foreground-child@3.3.1`, que pide `^7.0.6`; la 7.1.0 entra en ese rango, así que no hizo falta forzar la versión. Solo cambió `yarn.lock`.
+- **Cierre:** se eliminaron las dos excepciones de `.trivyignore`, que queda sin excepciones vigentes y con el historial en comentarios.
+- **Verificación:** Trivy fs sobre todo el repositorio, con la misma configuración que el CI: 0 vulnerabilidades CRITICAL o HIGH en cart, catalog, checkout y orders.
