@@ -1,0 +1,164 @@
+# Agente de CloudWatch "con Prometheus" (observación 6 del auditor).
+# Cada minuto lee las /metrics de los pods del namespace tero que tengan la
+# annotation prometheus.io/scrape: "true" (catalog, orders y carts) y publica los
+# contadores de pedidos como métricas de CloudWatch (ContainerInsights/Prometheus).
+# El resto queda en el log group /aws/containerinsights/<cluster>/prometheus.
+#
+# Requiere el namespace amazon-cloudwatch, que crea el add-on de Container Insights
+# (infra/modules/observability). Usa las credenciales del rol de los nodos (LabRole).
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: cwagent-prometheus
+  namespace: amazon-cloudwatch
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: cwagent-prometheus-role
+rules:
+  # Solo lectura de pods: para descubrir a qué pods leerles las /metrics
+  - apiGroups: [""]
+    resources: ["pods"]
+    verbs: ["get", "list", "watch"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: cwagent-prometheus-role-binding
+subjects:
+  - kind: ServiceAccount
+    name: cwagent-prometheus
+    namespace: amazon-cloudwatch
+roleRef:
+  kind: ClusterRole
+  name: cwagent-prometheus-role
+  apiGroup: rbac.authorization.k8s.io
+---
+# Configuración de Prometheus: qué pods leer, dónde y cada cuánto
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: prometheus-config
+  namespace: amazon-cloudwatch
+data:
+  prometheus.yaml: |
+    global:
+      scrape_interval: 1m
+      scrape_timeout: 10s
+    scrape_configs:
+      - job_name: tero-pods
+        kubernetes_sd_configs:
+          - role: pod
+            namespaces:
+              names: [tero]
+        relabel_configs:
+          # Solo los pods con la annotation prometheus.io/scrape: "true"
+          - source_labels: [__meta_kubernetes_pod_annotation_prometheus_io_scrape]
+            action: keep
+            regex: "true"
+          # Puerto: el de la annotation prometheus.io/port
+          - source_labels: [__address__, __meta_kubernetes_pod_annotation_prometheus_io_port]
+            action: replace
+            regex: ([^:]+)(?::\d+)?;(\d+)
+            replacement: $1:$2
+            target_label: __address__
+          # Ruta: la de la annotation prometheus.io/path
+          - source_labels: [__meta_kubernetes_pod_annotation_prometheus_io_path]
+            action: replace
+            regex: (.+)
+            target_label: __metrics_path__
+          # Etiquetas que después se usan como dimensiones en CloudWatch
+          - source_labels: [__meta_kubernetes_namespace]
+            target_label: Namespace
+          - source_labels: [__meta_kubernetes_pod_label_app]
+            target_label: Service
+---
+# Configuración del agente: qué métricas convertir en métricas de CloudWatch
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: prometheus-cwagentconfig
+  namespace: amazon-cloudwatch
+data:
+  cwagentconfig.json: |
+    {
+      "agent": {
+        "region": "us-east-1"
+      },
+      "logs": {
+        "metrics_collected": {
+          "prometheus": {
+            "cluster_name": "${CLUSTER_NAME}",
+            "log_group_name": "/aws/containerinsights/${CLUSTER_NAME}/prometheus",
+            "prometheus_config_path": "/etc/prometheusconfig/prometheus.yaml",
+            "emf_processor": {
+              "metric_declaration": [
+                {
+                  "source_labels": ["job"],
+                  "label_matcher": "^tero-pods$",
+                  "dimensions": [["ClusterName", "Namespace", "Service", "code"]],
+                  "metric_selectors": ["^gin_requests_total$"]
+                },
+                {
+                  "source_labels": ["job"],
+                  "label_matcher": "^tero-pods$",
+                  "dimensions": [["ClusterName", "Namespace", "Service", "status"]],
+                  "metric_selectors": ["^http_requests_total$"]
+                }
+              ]
+            }
+          }
+        },
+        "force_flush_interval": 5
+      }
+    }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: cwagent-prometheus
+  namespace: amazon-cloudwatch
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: cwagent-prometheus
+  template:
+    metadata:
+      labels:
+        app: cwagent-prometheus
+    # Excepción justificada (Semgrep): la imagen oficial del agente de CloudWatch corre como root
+    # (escribe su configuración al arrancar); correrlo sin root exige construir una imagen propia.
+    # Mitigación: allowPrivilegeEscalation false, drop ALL y permisos de solo lectura de pods.
+    # nosemgrep: yaml.kubernetes.security.run-as-non-root.run-as-non-root
+    spec:
+      serviceAccountName: cwagent-prometheus
+      containers:
+        - name: cloudwatch-agent
+          # Imagen oficial de AWS; corre como root porque escribe su configuración
+          # al arrancar (excepción justificada; ver docs).
+          image: public.ecr.aws/cloudwatch-agent/cloudwatch-agent:1.300064.1b1344
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+          resources:
+            requests:
+              cpu: 100m
+              memory: 200Mi
+            limits:
+              cpu: 500m
+              memory: 500Mi
+          volumeMounts:
+            - name: prometheus-cwagentconfig
+              mountPath: /etc/cwagentconfig
+            - name: prometheus-config
+              mountPath: /etc/prometheusconfig
+      volumes:
+        - name: prometheus-cwagentconfig
+          configMap:
+            name: prometheus-cwagentconfig
+        - name: prometheus-config
+          configMap:
+            name: prometheus-config

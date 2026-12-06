@@ -35,3 +35,11 @@ module "alb_controller" {
 
   depends_on = [module.eks]
 }
+
+
+module "observability" {
+  source       = "../modules/observability"
+  cluster_name = module.eks.cluster_name
+
+  depends_on = [module.eks]
+}
