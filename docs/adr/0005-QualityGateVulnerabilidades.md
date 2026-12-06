@@ -22,3 +22,8 @@ Se decidió que el pipeline se frene ante cualquier vulnerabilidad CRITICAL o HI
 - **Corrección:** `yarn up -R cross-spawn` en `src/checkout`. La librería llega a través de `foreground-child@3.3.1`, que pide `^7.0.6`; la 7.1.0 entra en ese rango, así que no hizo falta forzar la versión. Solo cambió `yarn.lock`.
 - **Cierre:** se eliminaron las dos excepciones de `.trivyignore`, que queda sin excepciones vigentes y con el historial en comentarios.
 - **Verificación:** Trivy fs sobre todo el repositorio, con la misma configuración que el CI: 0 vulnerabilidades CRITICAL o HIGH en cart, catalog, checkout y orders.
+
+## Actualización 06/12/2026: nueva vulnerabilidad en cross-spawn
+- **Qué pasó:** un día después del cierre anterior, Trivy bloqueó el PR #93 por CVE-2026-137197 (HIGH) en `cross-spawn` 7.1.0, una vulnerabilidad publicada después de la corrección.
+- **Corrección:** `yarn up -R cross-spawn` en `src/checkout` (quedó en 7.1.2). No hizo falta una excepción, porque ya había parche.
+- **Lección:** las vulnerabilidades nuevas aparecen sin que cambie el código. Ver la recomendación de escaneo programado en el informe de calidad y seguridad.
