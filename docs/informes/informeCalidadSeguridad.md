@@ -38,7 +38,7 @@ El código incorporado durante la consultoría (infraestructura, pipelines, mani
 | **pytest** | 6 tests, 100% de cobertura de `lambda/alertas/handler.py` | Sí, si falla un test o la cobertura del código nuevo es menor a 80% |
 | **Newman** | Pruebas funcionales (`tests/tero.postman_collection.json`) después de cada despliegue a dev y test. En prod solo se verifica que la tienda responda, porque las pruebas crean datos | Sí, frenan la promoción al ambiente siguiente |
 
-**Dos escalas de severidad.** En Code scanning, `uuid` aparece como *High*, pero Trivy la clasifica MEDIUM. GitHub usa el puntaje CVSS que trae el SARIF (7,5), mientras que Trivy usa la severidad que asigna el proveedor de la base de vulnerabilidades. El gate usa la de Trivy, por eso esa dependencia no bloqueó el pipeline. Es una de las recomendaciones de la sección 5.
+**Dos escalas de severidad.** En Code scanning, `uuid` aparece como *High*, pero Trivy la clasifica MEDIUM. GitHub usa el puntaje CVSS que trae el SARIF (7,5), mientras que Trivy usa la severidad que asigna el proveedor de la base de vulnerabilidades. El gate usa la de Trivy, por eso esa dependencia no bloqueó el pipeline. Es una de las recomendaciones de la sección 6.
 
 ## 4. Hallazgos significativos y decisiones
 
@@ -84,7 +84,20 @@ Primero va lo que se puede atacar desde afuera y es fácil de arreglar. Al final
 | **8** | Campos de los formularios de admin y ui sin su etiqueta (24 issues) | SonarQube: issues de fiabilidad en los HTML de admin y ui | No es un problema de seguridad, pero una persona que usa lector de pantalla no puede saber qué escribir en cada campo | Asociar cada campo con su etiqueta |
 | **9** | Detalles de programación en el código de los servicios, por ejemplo que checkout arranca sin controlar si el arranque falla (7 issues) | SonarQube: issues de fiabilidad y mantenibilidad en catalog, checkout, admin y ui | Pueden causar errores difíciles de encontrar, pero no son de seguridad | Que el equipo de desarrollo los corrija siguiendo la sugerencia de cada issue |
 
-## 5. Recomendaciones
+
+## 5. Relación con las observaciones del auditor
+
+| Observación del auditor | Qué muestran los análisis |
+|---|---|
+| 1. Contraseñas y credenciales escritas en archivos del repositorio | Gitleaks revisa todo el historial en cada ejecución y no encuentra secretos. Las contraseñas viven en GitHub Environments y llegan a los pods como Secret de Kubernetes (ADR 0004) |
+| 2. Imágenes en un solo paso, sobre imágenes completas y corriendo como root | Trivy image no encuentra vulnerabilidades HIGH ni CRITICAL en las 6 imágenes. Los Dockerfiles son multi-stage, sobre Alpine, y corren con un usuario sin privilegios. La única excepción es el agente de CloudWatch (E5). |
+| 3. Base de datos y Redis publicados en puertos de la máquina | Se resolvió con la forma en que desplegamos el sistema: en Kubernetes, la base y Redis solo son accesibles desde adentro del clúster. Desde internet solo se puede entrar a la tienda y al panel de administración, a través del ALB |
+| 4. No hay pruebas automatizadas, ni análisis de código ni de dependencias | Hoy el pipeline corre siete controles y bloquea la promoción si alguno falla |
+| 5. No se sabe qué versión corre ni se puede repetir un despliegue | Cada imagen se etiqueta con el commit del que sale. Pendiente: fijar las versiones de las dependencias (prioridad 2) y de las herramientas de análisis (recomendación 1 de DevOps) |
+| 6. Algunos servicios exponen métricas, pero nadie las recolecta ni las mira | Se resolvió con la observabilidad: un agente lee cada minuto las métricas de catalog, carts y orders y las manda a CloudWatch, donde se ven en el dashboard.|
+
+
+## 6. Recomendaciones
 
 **Para el equipo de desarrollo de Tero:**
 
