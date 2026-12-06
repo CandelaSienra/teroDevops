@@ -13,6 +13,10 @@ on:
       - ".github/workflows/deploy.yml"
       - "lambda/**"
       - "infra/**"
+      # Documentación: corre los checks obligatorios en el PR para poder mergear.
+      # En push no está a propósito: mergear documentación no reconstruye ni despliega.
+      - "docs/**"
+      - "*.md"
   # Al mergear a main: controles y build de lo integrado
   push:
     branches: ["main"]
