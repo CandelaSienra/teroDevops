@@ -14,6 +14,8 @@ spec:
       labels:
         app: admin
     spec:
+      # El pod no usa la API de Kubernetes: sin token montado (SonarQube)
+      automountServiceAccountToken: false
      # El pod no puede correr como root; 65534 es "nobody" en Alpine (el USER d>
       securityContext:
         runAsNonRoot: true
@@ -67,8 +69,10 @@ spec:
             requests:
               cpu: "50m"
               memory: "96Mi"
+              ephemeral-storage: "64Mi"
             limits:
               memory: "256Mi"
+              ephemeral-storage: "256Mi"
 ---
 apiVersion: v1
 kind: Service

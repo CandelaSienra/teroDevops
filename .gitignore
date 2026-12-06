@@ -5,3 +5,10 @@
 .terraform/
 *.tfstate
 *.tfstate.*
+
+# Python: archivos temporales de los tests de la Lambda
+__pycache__/
+.pytest_cache/
+.coverage
+coverage.xml
+.venv/

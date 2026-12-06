@@ -13,6 +13,8 @@ spec:
       labels:
         app: redis
     spec:
+      # El pod no usa la API de Kubernetes: sin token montado (SonarQube)
+      automountServiceAccountToken: false
       # Redis corre con su propio usuario (999), nunca como root
       securityContext:
         runAsNonRoot: true
@@ -34,8 +36,10 @@ spec:
             requests:
               cpu: "50m"
               memory: "64Mi"
+              ephemeral-storage: "64Mi"
             limits:
               memory: "128Mi"
+              ephemeral-storage: "256Mi"
 ---
 apiVersion: v1
 kind: Service

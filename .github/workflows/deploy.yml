@@ -79,7 +79,7 @@ jobs:
           export REGISTRY GIT_SHA
           # Solo se sustituyen estas variables; el resto del YAML queda intacto
           for f in k8s/*.yaml; do
-            envsubst '${REGISTRY} ${GIT_SHA}' < "$f"
+            envsubst '${REGISTRY} ${GIT_SHA} ${CLUSTER_NAME}' < "$f"
             echo "---"
           done | kubectl apply -f -
 

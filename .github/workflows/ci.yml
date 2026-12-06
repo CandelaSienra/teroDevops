@@ -11,6 +11,7 @@ on:
       - "sonar-project.properties"
       - ".github/workflows/ci.yml"
       - ".github/workflows/deploy.yml"
+      - "lambda/**"
   # Al mergear a main: controles y build de lo integrado
   push:
     branches: ["main"]
@@ -22,6 +23,7 @@ on:
       - "sonar-project.properties"
       - ".github/workflows/ci.yml"
       - ".github/workflows/deploy.yml"
+      - "lambda/**"
 
 permissions:
   contents: read
@@ -84,6 +86,16 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           fetch-depth: 0
+
+      # Tests de la Lambda: generan el reporte de cobertura que lee Sonar
+      # (el quality gate exige 80% de cobertura en el código nuevo).
+      # Si un test falla, el job falla y el pipeline se frena.
+      - name: Tests de la Lambda (pytest)
+        run: |
+          python3 -m venv .venv
+          .venv/bin/pip install -r lambda/alertas/requirements-dev.txt
+          cd lambda/alertas
+          ../../.venv/bin/python -m pytest -v --cov=handler --cov-report=xml:../../coverage.xml
 
       - name: SonarQube Cloud
         uses: SonarSource/sonarqube-scan-action@70bad232163b09d998ea0707ee80c0ec80798c16 # v8.5.1
