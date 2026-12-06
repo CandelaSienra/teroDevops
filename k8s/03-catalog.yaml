@@ -18,6 +18,8 @@ spec:
         prometheus.io/port: "8080"
         prometheus.io/path: "/metrics"
     spec:
+      # El pod no usa la API de Kubernetes: sin token montado (SonarQube)
+      automountServiceAccountToken: false
         # El pod no puede correr como root; 65534 es "nobody" en Alpine (el USER del Dockerfile)
       securityContext:
         runAsNonRoot: true
@@ -63,8 +65,10 @@ spec:
             requests:
               cpu: "50m"
               memory: "64Mi"
+              ephemeral-storage: "64Mi"
             limits:
               memory: "128Mi"
+              ephemeral-storage: "256Mi"
 ---
 apiVersion: v1
 kind: Service

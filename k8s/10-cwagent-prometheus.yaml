@@ -147,9 +147,11 @@ spec:
             requests:
               cpu: 100m
               memory: 200Mi
+              ephemeral-storage: "64Mi"
             limits:
               cpu: 500m
               memory: 500Mi
+              ephemeral-storage: "256Mi"
           volumeMounts:
             - name: prometheus-cwagentconfig
               mountPath: /etc/cwagentconfig
