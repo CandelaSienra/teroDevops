@@ -12,3 +12,6 @@ __pycache__/
 .coverage
 coverage.xml
 .venv/
+
+# Reportes de los escáneres (se generan en el CI y quedan como artefactos)
+*.sarif
