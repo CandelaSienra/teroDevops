@@ -38,9 +38,10 @@ module "alb_controller" {
 
 
 module "observability" {
-  source       = "../modules/observability"
-  cluster_name = module.eks.cluster_name
-  alert_email  = var.alert_email
+  source          = "../modules/observability"
+  cluster_name    = module.eks.cluster_name
+  alert_email     = var.alert_email
+  lambda_role_arn = data.aws_iam_role.labrole.arn
 
   depends_on = [module.eks]
 }

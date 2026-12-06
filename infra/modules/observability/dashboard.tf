@@ -11,6 +11,8 @@ locals {
   filtro = "WHERE ClusterName = '${var.cluster_name}' AND Namespace = '${var.app_namespace}'"
   pods   = "SCHEMA(ContainerInsights, ClusterName, Namespace, PodName) ${local.filtro}"
   svcs   = "SCHEMA(ContainerInsights, ClusterName, Namespace, Service) ${local.filtro}"
+  # Link al dashboard: lo usan el output y la Lambda (va en el mail de cada alerta)
+  dashboard_url = "https://${local.region}.console.aws.amazon.com/cloudwatch/home?region=${local.region}#dashboards/dashboard/${var.cluster_name}-tero"
 }
 
 resource "aws_cloudwatch_dashboard" "tero" {

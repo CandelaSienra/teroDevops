@@ -21,3 +21,9 @@ variable "app_namespace" {
   type        = string
   default     = "tero"
 }
+
+
+variable "lambda_role_arn" {
+  description = "Rol con el que corre la Lambda (en AWS Academy, el LabRole)"
+  type        = string
+}
