@@ -13,3 +13,9 @@ output "avisos_topic_arn" {
   description = "Tema de SNS donde la Lambda publica el aviso con contexto (llega por mail)"
   value       = aws_sns_topic.avisos.arn
 }
+
+
+output "dashboard_url" {
+  description = "Link al dashboard de CloudWatch del ambiente"
+  value       = "https://${local.region}.console.aws.amazon.com/cloudwatch/home?region=${local.region}#dashboards/dashboard/${aws_cloudwatch_dashboard.tero.dashboard_name}"
+}
