@@ -12,6 +12,7 @@ on:
       - ".github/workflows/ci.yml"
       - ".github/workflows/deploy.yml"
       - "lambda/**"
+      - "infra/**"
   # Al mergear a main: controles y build de lo integrado
   push:
     branches: ["main"]
@@ -24,6 +25,7 @@ on:
       - ".github/workflows/ci.yml"
       - ".github/workflows/deploy.yml"
       - "lambda/**"
+      - "infra/**"
 
 permissions:
   contents: read

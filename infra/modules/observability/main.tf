@@ -16,5 +16,19 @@ resource "aws_eks_addon" "cloudwatch" {
   cluster_name = var.cluster_name
   addon_name   = "amazon-cloudwatch-observability"
 
+  # Sin instrumentación automática de Application Signals: por defecto el add-on le inyecta
+  # a cada pod nuevo 4 init containers de OpenTelemetry. Eso supera el límite de
+  # ephemeral-storage (los pods son desalojados) y la librería de Python no funciona en
+  # Alpine. Las métricas de la app ya se leen con cwagent-prometheus.
+  configuration_values = jsonencode({
+    manager = {
+      applicationSignals = {
+        autoMonitor = {
+          monitorAllServices = false
+        }
+      }
+    }
+  })
+
   depends_on = [aws_cloudwatch_log_group.container_insights]
 }
