@@ -1,5 +1,5 @@
 locals {
-  log_groups = ["application", "dataplane", "host", "performance"]
+    log_groups = ["application", "dataplane", "host", "performance", "prometheus"]
 }
 
 # Excepción justificada (Semgrep): los logs ya se cifran en reposo con claves administradas
