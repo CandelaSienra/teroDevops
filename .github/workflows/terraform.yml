@@ -75,6 +75,9 @@ jobs:
     if: github.event_name == 'pull_request'
     needs: validate
     runs-on: ubuntu-latest
+    env:
+      # Mail de los avisos (GitHub Secret, el repo es público)
+      TF_VAR_alert_email: ${{ secrets.ALERT_EMAIL }}
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -113,6 +116,9 @@ jobs:
     if: github.event_name == 'push'
     needs: validate
     runs-on: ubuntu-latest
+    env:
+      # Mail de los avisos (GitHub Secret, el repo es público)
+      TF_VAR_alert_email: ${{ secrets.ALERT_EMAIL }}
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -154,6 +160,8 @@ jobs:
     environment: ${{ inputs.environment }}
     env:
       ENVIRONMENT: ${{ inputs.environment }}
+      # Mail de los avisos (GitHub Secret; el repo es público)
+      TF_VAR_alert_email: ${{ secrets.ALERT_EMAIL }}
     defaults:
       run:
         working-directory: infra/envs

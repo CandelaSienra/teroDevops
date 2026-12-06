@@ -40,6 +40,7 @@ module "alb_controller" {
 module "observability" {
   source       = "../modules/observability"
   cluster_name = module.eks.cluster_name
+  alert_email  = var.alert_email
 
   depends_on = [module.eks]
 }

@@ -58,3 +58,10 @@ variable "aws_region" {
   type        = string
   default     = "us-east-1"
 }
+
+
+variable "alert_email" {
+  description = "Mail que recibe los avisos de las alarmas (viene del GitHub Secret ALERT_EMAIL)"
+  type        = string
+  sensitive   = true
+}
