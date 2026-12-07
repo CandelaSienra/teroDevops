@@ -393,6 +393,7 @@ Estos son los valores con los que corre cada servicio en Kubernetes (manifiestos
 - [Decisiones de arquitectura (ADR)](docs/adr/)
 - [Informe de calidad y seguridad](docs/informes/informeCalidadSeguridad.md)
 - [Procedimientos de respuesta a las alarmas (runbooks)](docs/runbooks/)
+- [Diagramas](docs/diagramas.md): arquitectura, pipeline CI/CD con las etapas de seguridad y estrategia de Git.
 
 ---
 
