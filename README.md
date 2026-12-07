@@ -389,6 +389,7 @@ Estos son los valores con los que corre cada servicio en Kubernetes (manifiestos
 
 ## Documentación
 
+- [Documentación completa del obligatorio (PDF)](docs/DocumentacionDevops.pdf)
 - [Análisis inicial del repositorio](docs/analisisInicial.md)
 - [Decisiones de arquitectura (ADR)](docs/adr/)
 - [Informe de calidad y seguridad](docs/informes/informeCalidadSeguridad.md)
